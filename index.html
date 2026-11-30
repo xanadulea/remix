@@ -9,7 +9,7 @@
         body { margin: 0; padding: 0; background-color: #121212; color: white; font-family: Arial, sans-serif; display: flex; height: 100vh; overflow: hidden; }
         #sidebar { width: 300px; background-color: #1e1e1e; padding: 15px; display: flex; flex-direction: column; border-right: 1px solid #333; }
         #chat-container { flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-        .chat-bubble { background-color: #333; padding: 10px; border-radius: 10px; font-size: 14px; }
+        .chat-bubble { background-color: #333; padding: 10px; border-radius: 10px; font-size: 14px; line-height: 1.4; }
         #canvas-container { flex-grow: 1; position: relative; }
         canvas { background-color: #000000; cursor: crosshair; }
         
@@ -42,7 +42,7 @@
     <!-- API Key Modal -->
     <div id="api-modal">
         <div class="modal-content">
-            <h3>Enter your API Key</h3>
+            <h3>Enter DeepSeek API Key</h3>
             <p style="font-size: 12px; color: #aaa;">(It will be saved only in your browser)</p>
             <input type="password" id="api-key-input" placeholder="sk-...">
             <button onclick="saveApiKey()">Save Key</button>
@@ -106,9 +106,8 @@
                 document.getElementById('btn-eraser').classList.remove('active');
             } else if (mode === 'eraser') {
                 canvas.isDrawingMode = true;
-                // Using a white brush acts like an eraser on a black board
                 canvas.freeDrawingBrush.color = '#000000'; 
-                canvas.freeDrawingBrush.width = 20; // Bigger for erasing
+                canvas.freeDrawingBrush.width = 20;
                 document.getElementById('btn-eraser').classList.add('active');
                 document.getElementById('btn-pencil').classList.remove('active');
             }
@@ -136,17 +135,11 @@
                 localStorage.setItem('ai_study_api_key', key);
                 apiKey = key;
                 document.getElementById('api-modal').style.display = 'none';
-                addChatMessage("🔑 API Key saved locally!");
+                addChatMessage("🔑 DeepSeek API Key saved locally!");
             }
         }
 
-        // Get the image from the canvas
-        function getCanvasImage() {
-            // Multiplier 2 makes the image higher quality so AI can read it better
-            return canvas.toDataURL({ format: 'png', multiplier: 2 });
-        }
-
-        // Function to call OpenAI API
+        // Function to call DeepSeek API
         async function callAI(promptText, includeImage = false) {
             if (!apiKey) {
                 addChatMessage("⚠️ Please click 'Settings / API Key' and enter your key first!");
@@ -160,26 +153,22 @@
                 { role: "user", content: promptText }
             ];
 
-            // If we want the AI to see the drawing, we add the image to the message
+            // DeepSeek currently doesn't support vision, so we just send text
             if (includeImage) {
-                const imageData = getCanvasImage();
-                messages[1].content = [
-                    { type: "text", text: promptText },
-                    { type: "image_url", image_url: { url: imageData } }
-                ];
+                messages[1].content = promptText + " (Note: I am drawing this on a canvas, but you cannot see it yet. Please just give me a hint based on standard problem types.)";
             }
 
             try {
-                const response = await fetch("https://api.openai.com/v1/chat/completions", {
+                const response = await fetch("https://api.deepseek.com/chat/completions", {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
                         "Authorization": `Bearer ${apiKey}`
                     },
                     body: JSON.stringify({
-                        model: includeImage ? "gpt-4o" : "gpt-3.5-turbo", // Use vision model if sending image
+                        model: "deepseek-chat", // Changed for DeepSeek
                         messages: messages,
-                        max_tokens: 150
+                        max_tokens: 300
                     })
                 });
 
@@ -191,19 +180,17 @@
                     addChatMessage(data.choices[0].message.content);
                 }
             } catch (error) {
-                addChatMessage("❌ Network error. Check your connection.");
+                addChatMessage("❌ Network error. Check your internet connection.");
             }
         }
 
         // --- 4. BUTTON ACTIONS ---
         function requestHint() {
-            // Sends the drawing, asks for a hint
-            callAI("Here is my math/physics work. I am stuck. Give me a one-sentence hint with a formula and a 💡 emoji. Do not give the final answer.", true);
+            callAI("I am working on a problem and I am stuck. Give me a one-sentence hint with a formula and a 💡 emoji. Do not give the final answer.", true);
         }
 
         function requestAnswer() {
-            // Sends the drawing, asks for final answer check
-            callAI("Here is my work. Check if my final answer is correct. If it is, say 'Correct! 🎉' and explain why. If it is wrong, say 'Not quite ❌' and give a short hint on where I went wrong.", true);
+            callAI("I just finished a problem. Can you give me a short encouraging message with a 🎯 emoji? (Note: You cannot see my canvas yet).", true);
         }
 
         document.getElementById('new-exercise-btn').addEventListener('click', () => {
@@ -220,7 +207,7 @@
         function saveCanvas() {
             const link = document.createElement('a');
             link.download = 'Study_Scrapbook_' + new Date().getTime() + '.png';
-            link.href = getCanvasImage();
+            link.href = canvas.toDataURL({ format: 'png', multiplier: 2 });
             link.click();
             addChatMessage("💾 Drawing saved!");
         }
