@@ -71,6 +71,18 @@
         .topic-group h4 { margin: 0 0 8px; font-size: 14px; color: #4caf50; }
         .topic-group label { display: block; padding: 4px 0; font-size: 13px; cursor: pointer; }
         .topic-group label input { margin-right: 8px; }
+
+        /* Color palette + thickness in toolbar */
+        .color-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #555; cursor: pointer; padding: 0; }
+        .color-swatch.active { border-color: #fff; box-shadow: 0 0 0 2px #4caf50; }
+        .thickness-group { display: flex; gap: 4px; align-items: center; }
+        .thickness-btn { background: #444; border: none; color: #fff; width: 30px; height: 30px; border-radius: 5px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .thickness-btn.active { background: #4caf50; }
+        .thickness-btn .dot { display: block; background: currentColor; border-radius: 50%; }
+        .thickness-btn.t1 .dot { width: 3px; height: 3px; }
+        .thickness-btn.t2 .dot { width: 6px; height: 6px; }
+        .thickness-btn.t3 .dot { width: 10px; height: 10px; }
+        .toolbar-divider { width: 1px; height: 24px; background: #555; margin: 0 2px; }
     </style>
 </head>
 <body>
@@ -153,6 +165,19 @@
     <div id="toolbar">
         <button id="btn-pencil" class="active" onclick="setMode('pencil')">✏️</button>
         <button id="btn-eraser" onclick="setMode('eraser')">🧽</button>
+        <div class="toolbar-divider"></div>
+        <button class="color-swatch active" data-color="#ffffff" style="background:#ffffff" onclick="setColor('#ffffff', this)" title="Bela"></button>
+        <button class="color-swatch" data-color="#ff5252" style="background:#ff5252" onclick="setColor('#ff5252', this)" title="Rdeča"></button>
+        <button class="color-swatch" data-color="#ffd54f" style="background:#ffd54f" onclick="setColor('#ffd54f', this)" title="Rumena"></button>
+        <button class="color-swatch" data-color="#64b5f6" style="background:#64b5f6" onclick="setColor('#64b5f6', this)" title="Modra"></button>
+        <button class="color-swatch" data-color="#81c784" style="background:#81c784" onclick="setColor('#81c784', this)" title="Zelena"></button>
+        <div class="toolbar-divider"></div>
+        <div class="thickness-group">
+            <button class="thickness-btn t1" onclick="setThickness(2, this)" title="Tanko"><span class="dot"></span></button>
+            <button class="thickness-btn t2 active" onclick="setThickness(4, this)" title="Srednje"><span class="dot"></span></button>
+            <button class="thickness-btn t3" onclick="setThickness(8, this)" title="Debelo"><span class="dot"></span></button>
+        </div>
+        <div class="toolbar-divider"></div>
         <button onclick="undoLast()">↩️</button>
         <button onclick="clearCanvas()">🧹</button>
         <button onclick="saveCanvas()">💾</button>
@@ -570,18 +595,42 @@ function stopTimer() { if (timerInterval) { clearInterval(timerInterval); timerI
 const canvas = new fabric.Canvas('drawing-canvas', { isDrawingMode: true, backgroundColor: '#000' });
 function resizeCanvas() { canvas.setWidth(document.getElementById('canvas-container').clientWidth); canvas.setHeight(document.getElementById('canvas-container').clientHeight); canvas.renderAll(); }
 window.addEventListener('resize', resizeCanvas); resizeCanvas();
-canvas.freeDrawingBrush.color = '#fff'; canvas.freeDrawingBrush.width = 3;
+// Pen state (persists across mode switches)
+let penColor = '#ffffff';
+let penWidth = 4;
+
+canvas.freeDrawingBrush.color = penColor;
+canvas.freeDrawingBrush.width = penWidth;
 
 function setMode(mode) {
     if (mode === 'pencil') {
-        canvas.isDrawingMode = true; canvas.freeDrawingBrush.color = '#fff'; canvas.freeDrawingBrush.width = 3;
+        canvas.isDrawingMode = true;
+        canvas.freeDrawingBrush.color = penColor;
+        canvas.freeDrawingBrush.width = penWidth;
         document.getElementById('btn-pencil').classList.add('active');
         document.getElementById('btn-eraser').classList.remove('active');
     } else {
-        canvas.isDrawingMode = true; canvas.freeDrawingBrush.color = '#000'; canvas.freeDrawingBrush.width = 20;
+        canvas.isDrawingMode = true;
+        canvas.freeDrawingBrush.color = '#000';
+        canvas.freeDrawingBrush.width = 20;
         document.getElementById('btn-eraser').classList.add('active');
         document.getElementById('btn-pencil').classList.remove('active');
     }
+}
+
+function setColor(color, btn) {
+    penColor = color;
+    // switch to pencil if we were erasing
+    setMode('pencil');
+    document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+function setThickness(width, btn) {
+    penWidth = width;
+    canvas.freeDrawingBrush.width = width;
+    document.querySelectorAll('.thickness-btn').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
 }
 
 function undoLast() {
