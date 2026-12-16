@@ -105,6 +105,20 @@
     </div>
 </div>
 
+<!-- History Modal -->
+<div id="history-modal" class="modal">
+    <div class="modal-content">
+        <h3 data-i18n="historyTitle">Zgodovina sej</h3>
+        <p style="font-size: 13px; color: #aaa;" data-i18n="historyNote">Shranjeno v tem brskalniku. Klikni vnos, da ga odpreš.</p>
+        <div id="history-list" style="max-height: 55vh; overflow-y: auto;"></div>
+        <div class="btn-row">
+            <button class="secondary" onclick="exportHistory()" data-i18n="exportHistory">📥 Izvozi JSON</button>
+            <button class="secondary" onclick="clearHistory()" style="background:#8a3030;" data-i18n="clearHistoryBtn">🗑 Vse počisti</button>
+            <button class="primary" onclick="closeModal('history-modal')" data-i18n="close">Zapri</button>
+        </div>
+    </div>
+</div>
+
 <!-- Test Setup Modal -->
 <div id="test-modal" class="modal">
     <div class="modal-content" style="max-width: 400px;">
@@ -153,6 +167,9 @@
         <button onclick="openModal('topic-modal')" class="secondary" data-i18n="topics">📚 Teme</button>
         <button onclick="openModal('test-modal')" data-i18n="test">🎯 Test</button>
     </div>
+    <div class="sidebar-actions">
+        <button onclick="openHistory()" class="secondary" data-i18n="history">📂 Zgodovina</button>
+    </div>
 
     <div class="sidebar-footer">
         <button onclick="clearChat()" data-i18n="clearChat">🗑 Pogovor</button>
@@ -197,7 +214,14 @@ const WORKER_URL = "https://ai-study-canvas-proxy.YOUR-SUBDOMAIN.workers.dev";
 const I18N = {
     sl: {
         chat: "Pogovor", newEx: "📝 Nova naloga", hint: "💡 Namig", topics: "📚 Teme",
-        test: "🎯 Test", clearChat: "🗑 Pogovor",
+        test: "🎯 Test", clearChat: "🗑 Pogovor", history: "📂 Zgodovina",
+        historyTitle: "Zgodovina sej", historyNote: "Shranjeno v tem brskalniku. Klikni vnos, da ga odpreš.",
+        exportHistory: "📥 Izvozi JSON", clearHistoryBtn: "🗑 Vse počisti", close: "Zapri",
+        historyEmpty: "Še ni shranjenih sej.",
+        sessionLoaded: "📂 Seja naložena.",
+        historyCleared: "Zgodovina počiščena.",
+        confirmClearHistory: "Zbrisati celotno zgodovino? Tega ni mogoče razveljaviti.",
+        resumed: "⏸ Nadaljuješ prejšnjo sejo.",
         check: "📷 Preveri (iz canvasa)", answerPh: "(dodatna opomba, neobvezno)",
         welcome: "Pozdravljena! Izberi teme in klikni »Nova naloga«.",
         cancel: "Prekliči",
@@ -229,7 +253,14 @@ const I18N = {
     },
     en: {
         chat: "Chat", newEx: "📝 New exercise", hint: "💡 Hint", topics: "📚 Topics",
-        test: "🎯 Test", clearChat: "🗑 Chat",
+        test: "🎯 Test", clearChat: "🗑 Chat", history: "📂 History",
+        historyTitle: "Session history", historyNote: "Saved in this browser. Click an entry to open it.",
+        exportHistory: "📥 Export JSON", clearHistoryBtn: "🗑 Clear all", close: "Close",
+        historyEmpty: "No saved sessions yet.",
+        sessionLoaded: "📂 Session loaded.",
+        historyCleared: "History cleared.",
+        confirmClearHistory: "Delete all history? This can't be undone.",
+        resumed: "⏸ Resuming your previous session.",
         check: "Check", answerPh: "Type your answer or step ...",
         welcome: "Hi! Pick your topics and click \"New exercise\".",
         cancel: "Cancel",
@@ -466,7 +497,12 @@ async function newExercise() {
     if (!topics) { addChat(t('noTopics'), 'system'); openModal('topic-modal'); return; }
     state.hintLevel = 0;
     const resp = await callAI(t('sysPromptEx') + ' ' + topics, "Give me one exercise now.");
-    if (resp) { state.currentExercise = resp; addChat(resp); clearCanvas(); }
+    if (resp) {
+        state.currentExercise = resp;
+        addChat(resp);
+        clearCanvas();
+        saveResume();
+    }
 }
 
 async function requestHint() {
@@ -503,6 +539,16 @@ async function checkAnswer() {
     const resp = await callAI(t('sysPromptCheck'), content);
     if (resp) {
         addChat(resp);
+        // Save to history
+        saveHistoryEntry({
+            ts: Date.now(),
+            lang: state.lang,
+            exercise: state.currentExercise,
+            canvas: dataUrl,
+            note: note || null,
+            judgment: resp
+        });
+        saveResume();
         if (state.test && state.test.active) {
             state.test.problems[state.test.current].answer = note || '(canvas)';
             state.test.problems[state.test.current].judgment = resp;
@@ -648,11 +694,151 @@ function saveCanvas() {
     addChat(t('canvasSaved'), 'system');
 }
 
+// ============ PERSISTENCE ============
+const HISTORY_KEY = 'history_v1';
+const RESUME_KEY = 'resume_v1';
+const MAX_HISTORY = 50;
+
+function saveHistoryEntry(entry) {
+    try {
+        const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        list.unshift(entry);
+        if (list.length > MAX_HISTORY) list.length = MAX_HISTORY;
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+    } catch (e) {
+        // Over quota — drop oldest aggressively and retry once
+        try {
+            const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            list.length = Math.min(list.length, 20);
+            list.unshift(entry);
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+        } catch {}
+    }
+}
+
+function getHistory() {
+    try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); }
+    catch { return []; }
+}
+
+function saveResume() {
+    try {
+        const canvasPng = canvas.getObjects().length > 0 ? canvas.toDataURL({ format: 'png', multiplier: 1 }) : null;
+        const data = {
+            exercise: state.currentExercise,
+            hintLevel: state.hintLevel,
+            canvas: canvasPng,
+            lang: state.lang,
+            savedAt: Date.now()
+        };
+        localStorage.setItem(RESUME_KEY, JSON.stringify(data));
+    } catch (e) {}
+}
+
+function loadResume() {
+    try {
+        const raw = localStorage.getItem(RESUME_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+    } catch { return null; }
+}
+
+function restoreCanvasFromDataURL(url) {
+    fabric.Image.fromURL(url, img => {
+        canvas.clear();
+        canvas.backgroundColor = '#000';
+        canvas.add(img);
+        canvas.renderAll();
+    });
+}
+
+// Debounced autosave while drawing
+let resumeTimer = null;
+function scheduleResume() {
+    if (resumeTimer) clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(saveResume, 1500);
+}
+canvas.on('path:created', scheduleResume);
+canvas.on('object:removed', scheduleResume);
+
+// ============ HISTORY UI ============
+function openHistory() {
+    const list = getHistory();
+    const container = document.getElementById('history-list');
+    container.innerHTML = '';
+    if (list.length === 0) {
+        container.innerHTML = `<p style="color:#888;padding:20px;text-align:center;">${t('historyEmpty')}</p>`;
+    } else {
+        list.forEach((e, i) => {
+            const d = new Date(e.ts);
+            const dateStr = d.toLocaleString(state.lang === 'sl' ? 'sl-SI' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+            const exPreview = (e.exercise || '').replace(/\$+[^$]*\$+/g, '…').slice(0, 100);
+            const verdict = (e.judgment || '').slice(0, 2);
+            const item = document.createElement('div');
+            item.style.cssText = 'padding:10px;margin:6px 0;background:#1a1a1a;border-radius:6px;cursor:pointer;font-size:13px;border-left:3px solid #4caf50;';
+            item.innerHTML = `<div style="color:#aaa;font-size:11px;margin-bottom:4px;">${dateStr} · ${e.lang || 'sl'} ${verdict ? '· ' + verdict : ''}</div>${exPreview}`;
+            item.onclick = () => loadHistoryEntry(i);
+            container.appendChild(item);
+        });
+    }
+    openModal('history-modal');
+}
+
+function loadHistoryEntry(i) {
+    const list = getHistory();
+    const e = list[i];
+    if (!e) return;
+    closeModal('history-modal');
+    addChat(t('sessionLoaded'), 'system');
+    addChat(e.exercise);
+    if (e.canvas) restoreCanvasFromDataURL(e.canvas);
+    else clearCanvas();
+    if (e.note) addChat(`${t('yourAnswer')} ${e.note}`, 'user');
+    if (e.judgment) addChat(e.judgment);
+    state.currentExercise = e.exercise;
+    state.hintLevel = 0;
+    saveResume();
+}
+
+function exportHistory() {
+    const blob = new Blob([JSON.stringify(getHistory(), null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.download = 'study-history-' + Date.now() + '.json';
+    link.href = URL.createObjectURL(blob);
+    link.click();
+}
+
+function clearHistory() {
+    if (confirm(t('confirmClearHistory'))) {
+        localStorage.removeItem(HISTORY_KEY);
+        openHistory();
+        addChat(t('historyCleared'), 'system');
+    }
+}
+
 // ============ INIT ============
 document.getElementById('answer-input').addEventListener('keydown', e => { if (e.key === 'Enter') checkAnswer(); });
 setLang(state.lang);
 renderTopicTree();
 if (state.sidebarHidden) document.body.classList.add('sidebar-hidden');
+
+// Resume prior session if any
+(function resumeIfAny() {
+    const r = loadResume();
+    if (r && r.exercise) {
+        addChat(t('resumed'), 'system');
+        addChat(r.exercise);
+        state.currentExercise = r.exercise;
+        state.hintLevel = r.hintLevel || 0;
+        if (r.canvas) {
+            // small delay so fabric canvas is ready
+            setTimeout(() => restoreCanvasFromDataURL(r.canvas), 100);
+        }
+    }
+})();
+
+// Save resume before unload too
+window.addEventListener('beforeunload', saveResume);
 </script>
 </body>
 </html>
