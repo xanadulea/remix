@@ -1,0 +1,10 @@
+name = "ai-study-canvas-proxy"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Lock CORS to your GitHub Pages origin (optional but recommended)
+# [vars]
+# ALLOWED_ORIGIN = "https://xanadulea.github.io"
+#
+# Secret (set with CLI, not here):
+#   wrangler secret put DEEPSEEK_API_KEY

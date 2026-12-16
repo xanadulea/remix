@@ -1,216 +1,589 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="sl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>AI Study Canvas</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
     <style>
-        body { margin: 0; padding: 0; background-color: #121212; color: white; font-family: Arial, sans-serif; display: flex; height: 100vh; overflow: hidden; }
-        #sidebar { width: 300px; background-color: #1e1e1e; padding: 15px; display: flex; flex-direction: column; border-right: 1px solid #333; }
-        #chat-container { flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-        .chat-bubble { background-color: #333; padding: 10px; border-radius: 10px; font-size: 14px; line-height: 1.4; }
-        #canvas-container { flex-grow: 1; position: relative; }
-        canvas { background-color: #000000; cursor: crosshair; }
-        
-        /* Toolbar */
-        #toolbar {
-            position: absolute; top: 20px; left: 20px; background-color: #2a2a2a; padding: 10px; border-radius: 10px; display: flex; gap: 10px; align-items: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3);
-        }
-        #toolbar button { padding: 10px; font-size: 16px; border: none; border-radius: 5px; background-color: #444; color: white; cursor: pointer; }
-        #toolbar button:hover { background-color: #555; }
-        #toolbar button.active { background-color: #4caf50; }
-        
-        /* Bottom Controls */
-        #controls { position: absolute; bottom: 20px; right: 20px; display: flex; gap: 10px; }
-        button.action-btn { padding: 15px 20px; font-size: 20px; border: none; border-radius: 50px; background-color: #444; color: white; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
-        button.action-btn:hover { background-color: #555; }
-        .btn-hint { background-color: #ff9800; }
-        .btn-answer { background-color: #4caf50; }
-        .btn-clear { background-color: #f44336; }
-        .btn-save { background-color: #2196F3; }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 0; background: #121212; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; display: flex; height: 100vh; overflow: hidden; }
 
-        /* API Modal */
-        #api-modal { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 1000; }
-        .modal-content { background: #222; padding: 20px; border-radius: 10px; width: 300px; text-align: center; }
-        .modal-content input { width: 90%; padding: 10px; margin: 10px 0; border-radius: 5px; border: none; }
-        .modal-content button { padding: 10px 20px; background: #2196F3; border: none; border-radius: 5px; color: white; cursor: pointer; }
+        #sidebar { width: 340px; background: #1e1e1e; padding: 14px; display: flex; flex-direction: column; border-right: 1px solid #333; transition: transform 0.25s ease, width 0.25s ease; position: relative; z-index: 10; }
+        body.sidebar-hidden #sidebar { transform: translateX(-100%); width: 0; padding: 0; }
+        #sidebar h2 { margin: 0 0 10px; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
+        .lang-toggle { font-size: 12px; background: #333; border: none; color: #fff; padding: 4px 10px; border-radius: 12px; cursor: pointer; }
+        .lang-toggle:hover { background: #444; }
+
+        #sidebar-toggle { position: absolute; top: 16px; left: 16px; z-index: 20; background: #2a2a2a; border: none; color: #fff; width: 40px; height: 40px; border-radius: 8px; cursor: pointer; font-size: 18px; display: none; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
+        body.sidebar-hidden #sidebar-toggle { display: block; }
+        .collapse-btn { background: #333; border: none; color: #aaa; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; margin-left: 6px; }
+        .collapse-btn:hover { color: #fff; background: #444; }
+
+        #status-bar { background: #2a2a2a; padding: 8px 10px; border-radius: 6px; margin-bottom: 10px; font-size: 13px; display: none; }
+        #status-bar.active { display: block; }
+        #status-bar .timer { color: #ff9800; font-weight: 600; font-variant-numeric: tabular-nums; }
+        #status-bar .progress { color: #4caf50; }
+
+        #chat-container { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+        .chat-bubble { background: #2a2a2a; padding: 10px 12px; border-radius: 10px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+        .chat-bubble.user { background: #1e3a5f; align-self: flex-end; max-width: 85%; }
+        .chat-bubble.system { background: #3a2a1e; font-size: 13px; color: #ffcc88; }
+        .chat-bubble .katex { font-size: 1em; }
+
+        #answer-area { margin-top: 10px; display: flex; gap: 6px; }
+        #answer-input { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #444; background: #2a2a2a; color: #fff; font-size: 14px; }
+        #answer-input:focus { outline: none; border-color: #4caf50; }
+        #btn-check { padding: 10px 14px; border: none; border-radius: 6px; background: #4caf50; color: #fff; cursor: pointer; font-size: 14px; font-weight: 600; }
+        #btn-check:hover { background: #5cbf60; }
+
+        .sidebar-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+        .sidebar-actions button { flex: 1; min-width: 100px; padding: 10px; border: none; border-radius: 6px; background: #2196F3; color: #fff; cursor: pointer; font-size: 13px; }
+        .sidebar-actions button.secondary { background: #555; }
+        .sidebar-actions button:hover { filter: brightness(1.15); }
+
+        .sidebar-footer { margin-top: 8px; display: flex; gap: 6px; }
+        .sidebar-footer button { flex: 1; padding: 6px; background: #333; border: none; color: #aaa; border-radius: 4px; cursor: pointer; font-size: 11px; }
+
+        #canvas-container { flex: 1; position: relative; }
+        canvas { background: #000; cursor: crosshair; }
+
+        #toolbar { position: absolute; top: 20px; left: 70px; background: #2a2a2a; padding: 8px; border-radius: 10px; display: flex; gap: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        #toolbar button { padding: 8px 12px; font-size: 15px; border: none; border-radius: 5px; background: #444; color: #fff; cursor: pointer; }
+        #toolbar button:hover { background: #555; }
+        #toolbar button.active { background: #4caf50; }
+
+        /* Modal */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 1000; padding: 20px; }
+        .modal.active { display: flex; }
+        .modal-content { background: #222; padding: 20px 24px; border-radius: 12px; max-width: 520px; width: 100%; max-height: 90vh; overflow-y: auto; }
+        .modal-content h3 { margin-top: 0; }
+        .modal-content .btn-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+        .modal-content button { padding: 10px 18px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .modal-content button.primary { background: #4caf50; color: #fff; }
+        .modal-content button.secondary { background: #444; color: #fff; }
+        .modal-content input[type="number"] { width: 100px; padding: 10px; margin: 6px 0; border-radius: 5px; border: 1px solid #444; background: #1a1a1a; color: #fff; font-size: 14px; }
+
+        .topic-group { margin: 10px 0; padding: 10px; background: #1a1a1a; border-radius: 6px; }
+        .topic-group h4 { margin: 0 0 8px; font-size: 14px; color: #4caf50; }
+        .topic-group label { display: block; padding: 4px 0; font-size: 13px; cursor: pointer; }
+        .topic-group label input { margin-right: 8px; }
     </style>
 </head>
 <body>
 
-    <!-- API Key Modal -->
-    <div id="api-modal">
-        <div class="modal-content">
-            <h3>Enter DeepSeek API Key</h3>
-            <p style="font-size: 12px; color: #aaa;">(Saved securely in your browser, not in the code)</p>
-            <input type="password" id="api-key-input" placeholder="sk-...">
-            <button onclick="saveApiKey()">Save Key</button>
+<!-- ======================================================== -->
+<!--  ⬇️  Paste your Cloudflare Worker URL here (ONCE)        -->
+<!-- ======================================================== -->
+
+<!-- Topic Picker Modal -->
+<div id="topic-modal" class="modal">
+    <div class="modal-content">
+        <h3 data-i18n="pickTopics">Izberi teme</h3>
+        <p style="font-size: 13px; color: #aaa;" data-i18n="pickTopicsNote">Katere teme naj AI uporabi za generiranje nalog.</p>
+        <div id="topic-tree"></div>
+        <div class="btn-row">
+            <button class="secondary" onclick="selectAllTopics(false)" data-i18n="clearAll">Počisti vse</button>
+            <button class="secondary" onclick="selectAllTopics(true)" data-i18n="selectAll">Izberi vse</button>
+            <button class="primary" onclick="saveTopics()" data-i18n="confirm">Potrdi</button>
         </div>
     </div>
+</div>
 
-    <div id="sidebar">
-        <h2>💬 Chat Story</h2>
-        <div id="chat-container">
-            <div class="chat-bubble">Hello! Draw on the board, then click "Hint" or "New Exercise" to start.</div>
-        </div>
-        <button id="new-exercise-btn" style="margin-top: 15px; background-color: #2196F3; padding: 10px; border: none; color: white; border-radius: 5px; cursor: pointer;">📝 New Exercise</button>
-        <button onclick="showApiModal()" style="margin-top: 5px; background-color: #555; padding: 5px; border: none; color: white; border-radius: 5px; cursor: pointer; font-size: 12px;">⚙️ Settings / API Key</button>
-    </div>
-
-    <div id="canvas-container">
-        <!-- Top Toolbar -->
-        <div id="toolbar">
-            <button id="btn-pencil" class="active" onclick="setMode('pencil')">✏️ Pencil</button>
-            <button id="btn-eraser" onclick="setMode('eraser')">🧽 Eraser</button>
-            <button onclick="undoLast()">↩️ Undo</button>
-        </div>
-
-        <canvas id="drawing-canvas"></canvas>
-        
-        <!-- Bottom Buttons -->
-        <div id="controls">
-            <button class="action-btn btn-hint" onclick="requestHint()">💡 Hint</button>
-            <button class="action-btn btn-answer" onclick="requestAnswer()">🎯 Result</button>
-            <button class="action-btn btn-save" onclick="saveCanvas()">💾 Save</button>
-            <button class="action-btn btn-clear" onclick="clearCanvas()">🧹 Clear</button>
+<!-- Test Setup Modal -->
+<div id="test-modal" class="modal">
+    <div class="modal-content" style="max-width: 400px;">
+        <h3 data-i18n="startTest">Začni test</h3>
+        <label style="font-size: 13px;" data-i18n="numProblems">Število nalog:</label>
+        <input type="number" id="test-count" value="5" min="1" max="20">
+        <label style="font-size: 13px;" data-i18n="minutes">Čas (minut, 0 = brez omejitve):</label>
+        <input type="number" id="test-minutes" value="30" min="0" max="180">
+        <p style="font-size: 12px; color: #aaa;" data-i18n="testNote">Naloge se izberejo iz tvojih izbranih tem. Na koncu dobiš oceno.</p>
+        <div class="btn-row">
+            <button class="secondary" onclick="closeModal('test-modal')" data-i18n="cancel">Prekliči</button>
+            <button class="primary" onclick="startTest()" data-i18n="startBtn">Začni</button>
         </div>
     </div>
+</div>
 
-    <script>
-        // --- 1. CANVAS SETUP ---
-        const canvas = new fabric.Canvas('drawing-canvas', {
-            isDrawingMode: true,
-            backgroundColor: '#000000'
+<!-- Sidebar -->
+<div id="sidebar">
+    <h2>
+        <span>💬 <span data-i18n="chat">Pogovor</span></span>
+        <span>
+            <button class="lang-toggle" onclick="toggleLang()" id="lang-btn">EN</button>
+            <button class="collapse-btn" onclick="toggleSidebar()" title="Skrij / Hide">⟨</button>
+        </span>
+    </h2>
+
+    <div id="status-bar">
+        <span class="progress" id="progress-text">0 / 0</span>
+        <span class="timer" id="timer-text" style="float: right;"></span>
+    </div>
+
+    <div id="chat-container">
+        <div class="chat-bubble" data-i18n="welcome">Pozdravljena! Izberi teme in klikni »Nova naloga«.</div>
+    </div>
+
+    <div id="answer-area">
+        <input type="text" id="answer-input" placeholder="Vpiši odgovor ali korak ..." data-i18n-placeholder="answerPh">
+        <button id="btn-check" onclick="checkAnswer()" data-i18n="check">Preveri</button>
+    </div>
+
+    <div class="sidebar-actions">
+        <button onclick="newExercise()" data-i18n="newEx">📝 Nova naloga</button>
+        <button onclick="requestHint()" style="background: #ff9800;" data-i18n="hint">💡 Namig</button>
+    </div>
+    <div class="sidebar-actions">
+        <button onclick="openModal('topic-modal')" class="secondary" data-i18n="topics">📚 Teme</button>
+        <button onclick="openModal('test-modal')" data-i18n="test">🎯 Test</button>
+    </div>
+
+    <div class="sidebar-footer">
+        <button onclick="clearChat()" data-i18n="clearChat">🗑 Pogovor</button>
+    </div>
+</div>
+
+<!-- Canvas -->
+<div id="canvas-container">
+    <button id="sidebar-toggle" onclick="toggleSidebar()" title="Pokaži / Show">⟩</button>
+    <div id="toolbar">
+        <button id="btn-pencil" class="active" onclick="setMode('pencil')">✏️</button>
+        <button id="btn-eraser" onclick="setMode('eraser')">🧽</button>
+        <button onclick="undoLast()">↩️</button>
+        <button onclick="clearCanvas()">🧹</button>
+        <button onclick="saveCanvas()">💾</button>
+    </div>
+    <canvas id="drawing-canvas"></canvas>
+</div>
+
+<script>
+// =====================================================================
+// CONFIG — paste the URL of your deployed Cloudflare Worker here.
+// Deploy instructions: /worker/README.md
+// =====================================================================
+const WORKER_URL = "https://ai-study-canvas-proxy.YOUR-SUBDOMAIN.workers.dev";
+// =====================================================================
+
+// ============ I18N ============
+const I18N = {
+    sl: {
+        chat: "Pogovor", newEx: "📝 Nova naloga", hint: "💡 Namig", topics: "📚 Teme",
+        test: "🎯 Test", clearChat: "🗑 Pogovor",
+        check: "Preveri", answerPh: "Vpiši odgovor ali korak ...",
+        welcome: "Pozdravljena! Izberi teme in klikni »Nova naloga«.",
+        cancel: "Prekliči",
+        pickTopics: "Izberi teme", pickTopicsNote: "Katere teme naj AI uporabi za generiranje nalog.",
+        clearAll: "Počisti vse", selectAll: "Izberi vse", confirm: "Potrdi",
+        startTest: "Začni test", numProblems: "Število nalog:", minutes: "Čas (minut, 0 = brez omejitve):",
+        testNote: "Naloge se izberejo iz tvojih izbranih tem. Na koncu dobiš oceno.",
+        startBtn: "Začni",
+        thinking: "🤖 Razmišljam ...",
+        noTopics: "⚠️ Izberi vsaj eno temo pod 📚 Teme.",
+        noWorker: "⚠️ WORKER_URL ni nastavljen v index.html. Glej /worker/README.md.",
+        noExercise: "⚠️ Najprej naloži nalogo (»Nova naloga«).",
+        topicsSaved: "✅ Teme shranjene.",
+        testStarted: "🎯 Test se je začel.",
+        testDone: "🏁 Test končan.",
+        timeUp: "⏰ Čas je potekel.",
+        canvasSaved: "💾 Risba shranjena.",
+        chatCleared: "Pogovor počiščen.",
+        nextInTest: "Naslednja naloga",
+        finishTest: "Zaključi test",
+        yourAnswer: "Tvoj odgovor:",
+        hintLabel: ["Namig 1 (smer)", "Namig 2 (formula)", "Namig 3 (korak)", "Rešitev"],
+        sysPromptEx: "Si profesor fizike in matematike na FMF, prvi letnik. Generiraj ENO nalogo iz spodnjih tem (brez rešitve, brez namiga). Naloga naj bo konkretna, s številkami. Uporabi KaTeX notacijo (${'$'}formule${'$'} za inline, $$formule$$ za display). Odgovori samo v slovenščini. Na koncu dodaj 📝. TEME:",
+        sysPromptHint: "Si profesor. Dana je naloga spodaj. Daj ENO vrstico namiga, stopnja {LEVEL}: (1) samo smer razmišljanja, (2) relevantna formula, (3) prvi konkretni korak izračuna, (4) celotna rešitev. Ne daj več kot je potrebno za to stopnjo. KaTeX za matematiko. Slovensko.",
+        sysPromptCheck: "Si profesor. Dana je naloga in študentkin poskus odgovora. Oceni: ali je pravilno, delno ali narobe. Če je narobe, povej natančno kje se je ušlo (ena vrstica). KaTeX za matematiko. Slovensko. Kratko (največ 3 vrstice). Začni z ✅ (pravilno) / ⚠️ (delno) / ❌ (narobe).",
+        sysPromptGrade: "Si profesor. Pregledaj spodnji test (vsaka naloga + odgovor + tvoja ocena). Daj končno oceno v %, kratko povzetje (3 vrstice) kaj je šlo dobro in kaj naj ponovi. Slovensko."
+    },
+    en: {
+        chat: "Chat", newEx: "📝 New exercise", hint: "💡 Hint", topics: "📚 Topics",
+        test: "🎯 Test", clearChat: "🗑 Chat",
+        check: "Check", answerPh: "Type your answer or step ...",
+        welcome: "Hi! Pick your topics and click \"New exercise\".",
+        cancel: "Cancel",
+        pickTopics: "Pick topics", pickTopicsNote: "Which topics the AI should use when generating problems.",
+        clearAll: "Clear all", selectAll: "Select all", confirm: "Confirm",
+        startTest: "Start test", numProblems: "Number of problems:", minutes: "Time (minutes, 0 = no limit):",
+        testNote: "Problems are drawn from your selected topics. You get a grade at the end.",
+        startBtn: "Start",
+        thinking: "🤖 Thinking ...",
+        noTopics: "⚠️ Pick at least one topic under 📚 Topics.",
+        noWorker: "⚠️ WORKER_URL is not set in index.html. See /worker/README.md.",
+        noExercise: "⚠️ Load an exercise first (\"New exercise\").",
+        topicsSaved: "✅ Topics saved.",
+        testStarted: "🎯 Test started.",
+        testDone: "🏁 Test finished.",
+        timeUp: "⏰ Time's up.",
+        canvasSaved: "💾 Drawing saved.",
+        chatCleared: "Chat cleared.",
+        nextInTest: "Next problem",
+        finishTest: "Finish test",
+        yourAnswer: "Your answer:",
+        hintLabel: ["Hint 1 (direction)", "Hint 2 (formula)", "Hint 3 (step)", "Solution"],
+        sysPromptEx: "You are a physics and math professor at university level, first year. Generate ONE problem from the topics below (no solution, no hint). Make it concrete, with numbers. Use KaTeX notation (${'$'}formula${'$'} inline, $$formula$$ display). English only. End with 📝. TOPICS:",
+        sysPromptHint: "You are the professor. The exercise is below. Give ONE line of hint at level {LEVEL}: (1) direction only, (2) relevant formula, (3) first concrete computational step, (4) full solution. Don't give more than that level needs. KaTeX for math. English.",
+        sysPromptCheck: "You are the professor. The exercise and the student's attempted answer are below. Judge: correct, partial, or wrong. If wrong, pinpoint where (one line). KaTeX for math. English. Short (max 3 lines). Start with ✅ (correct) / ⚠️ (partial) / ❌ (wrong).",
+        sysPromptGrade: "You are the professor. Review the test below (each problem + answer + your judgment). Give a final % grade and a short summary (3 lines): what went well, what to revise. English."
+    }
+};
+
+const TOPICS = {
+    sl: {
+        "Linearna algebra": [
+            "Geometrija v R³ (vektorji, skalarni produkt, vektorski produkt, premice in ravnine)",
+            "Sistemi linearnih enačb (Gaussova eliminacija)",
+            "Determinante (razvoj po vrstici/stolpcu, lastnosti)",
+            "Matrike (produkt, inverz, rang)",
+            "Splošni vektorski prostori (baza, dimenzija, linearna odvisnost)",
+            "Linearne preslikave (matrika, jedro, slika)"
+        ],
+        "Matematika 1": [
+            "Množice in izjave (osnove)",
+            "Matematična indukcija (dokazi deljivosti, vsote)",
+            "Kompleksna števila (polarni zapis, n-ti koreni, enačbe)",
+            "Neenačbe (absolutna vrednost, racionalne)",
+            "Funkcije (naravno definicijsko območje, zaloga vrednosti)",
+            "Realna števila in ulomki"
+        ],
+        "Fizika — mehanika": [
+            "Kinematika premega gibanja (1D)",
+            "Kinematika v 2D (poševni met)",
+            "Newtonovi zakoni in sile",
+            "Trenje (statično, kinetično)",
+            "Enakomerno kroženje in centripetalna sila",
+            "Rotacijska dinamika (J, Steiner, L)",
+            "Gibalna količina in sunek sile",
+            "Trki (elastični, neelastični)",
+            "Delo in energija",
+            "Harmonsko nihanje",
+            "Gravitacija (splošni zakon, Kepler)",
+            "Statika in navor",
+            "Neinercialni sistemi (centrifugalna, Coriolis)"
+        ]
+    },
+    en: {
+        "Linear algebra": [
+            "Geometry in R³ (vectors, dot product, cross product, lines and planes)",
+            "Systems of linear equations (Gaussian elimination)",
+            "Determinants (cofactor expansion, properties)",
+            "Matrices (product, inverse, rank)",
+            "General vector spaces (basis, dimension, linear independence)",
+            "Linear maps (matrix, kernel, image)"
+        ],
+        "Calculus 1": [
+            "Sets and logic (basics)",
+            "Mathematical induction (divisibility, sums)",
+            "Complex numbers (polar form, nth roots, equations)",
+            "Inequalities (absolute value, rational)",
+            "Functions (natural domain, range)",
+            "Real numbers and fractions"
+        ],
+        "Physics — mechanics": [
+            "Linear motion kinematics (1D)",
+            "2D kinematics (projectile)",
+            "Newton's laws and forces",
+            "Friction (static, kinetic)",
+            "Uniform circular motion and centripetal force",
+            "Rotational dynamics (J, Steiner, L)",
+            "Momentum and impulse",
+            "Collisions (elastic, inelastic)",
+            "Work and energy",
+            "Simple harmonic motion",
+            "Gravitation (universal law, Kepler)",
+            "Statics and torque",
+            "Non-inertial frames (centrifugal, Coriolis)"
+        ]
+    }
+};
+
+// ============ STATE ============
+let state = {
+    lang: localStorage.getItem('lang') || 'sl',
+    selectedTopics: JSON.parse(localStorage.getItem('selected_topics') || '{"sl":[],"en":[]}'),
+    currentExercise: null,
+    hintLevel: 0,
+    sidebarHidden: localStorage.getItem('sidebar_hidden') === '1',
+    test: null
+};
+
+// ============ LANGUAGE ============
+function setLang(lang) {
+    state.lang = lang;
+    localStorage.setItem('lang', lang);
+    document.documentElement.lang = lang;
+    document.getElementById('lang-btn').innerText = lang === 'sl' ? 'EN' : 'SL';
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[lang][key] && !el.querySelector('[data-i18n]')) el.innerText = I18N[lang][key];
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (I18N[lang][key]) el.placeholder = I18N[lang][key];
+    });
+    renderTopicTree();
+}
+
+function toggleLang() { setLang(state.lang === 'sl' ? 'en' : 'sl'); }
+function t(key) { return I18N[state.lang][key] || key; }
+
+// ============ SIDEBAR ============
+function toggleSidebar() {
+    state.sidebarHidden = !state.sidebarHidden;
+    localStorage.setItem('sidebar_hidden', state.sidebarHidden ? '1' : '0');
+    document.body.classList.toggle('sidebar-hidden', state.sidebarHidden);
+    setTimeout(() => { resizeCanvas(); }, 260);
+}
+
+// ============ MODAL ============
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+// ============ API (via Worker) ============
+async function callAI(systemPrompt, userPrompt) {
+    if (!WORKER_URL || WORKER_URL.includes('YOUR-SUBDOMAIN')) {
+        addChat(t('noWorker'), 'system');
+        return null;
+    }
+    const thinking = addChat(t('thinking'), 'system');
+    try {
+        const resp = await fetch(WORKER_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                messages: [
+                    { role: "system", content: systemPrompt },
+                    { role: "user", content: userPrompt }
+                ],
+                max_tokens: 600
+            })
         });
+        const data = await resp.json();
+        thinking.remove();
+        if (data.error) { addChat("❌ " + (data.error.message || data.error), 'system'); return null; }
+        return data.choices?.[0]?.message?.content || null;
+    } catch (e) {
+        thinking.remove();
+        addChat("❌ " + e.message, 'system');
+        return null;
+    }
+}
 
-        function resizeCanvas() {
-            canvas.setWidth(document.getElementById('canvas-container').clientWidth);
-            canvas.setHeight(document.getElementById('canvas-container').clientHeight);
-            canvas.renderAll();
-        }
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
+// ============ CHAT ============
+function addChat(text, cls = '') {
+    const c = document.getElementById('chat-container');
+    const b = document.createElement('div');
+    b.className = 'chat-bubble' + (cls ? ' ' + cls : '');
+    b.textContent = text;
+    c.appendChild(b);
+    c.scrollTop = c.scrollHeight;
+    if (window.renderMathInElement) renderMathInElement(b, { delimiters: [{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}] });
+    return b;
+}
 
-        canvas.freeDrawingBrush.color = '#ffffff';
-        canvas.freeDrawingBrush.width = 3;
+function clearChat() {
+    document.getElementById('chat-container').innerHTML = '';
+    addChat(t('chatCleared'), 'system');
+    addChat(t('welcome'));
+}
 
-        // --- 2. TOOLBAR FUNCTIONS ---
-        function setMode(mode) {
-            if (mode === 'pencil') {
-                canvas.isDrawingMode = true;
-                canvas.freeDrawingBrush.color = '#ffffff';
-                canvas.freeDrawingBrush.width = 3;
-                document.getElementById('btn-pencil').classList.add('active');
-                document.getElementById('btn-eraser').classList.remove('active');
-            } else if (mode === 'eraser') {
-                canvas.isDrawingMode = true;
-                canvas.freeDrawingBrush.color = '#000000'; 
-                canvas.freeDrawingBrush.width = 20;
-                document.getElementById('btn-eraser').classList.add('active');
-                document.getElementById('btn-pencil').classList.remove('active');
-            }
-        }
-
-        function undoLast() {
-            const objects = canvas.getObjects();
-            if (objects.length > 0) {
-                canvas.remove(objects[objects.length - 1]);
-                canvas.renderAll();
-            }
-        }
-
-        // --- 3. API & AI CONNECTION (DEEPSEEK) ---
-        let apiKey = localStorage.getItem('deepseek_api_key');
-
-        function showApiModal() {
-            document.getElementById('api-modal').style.display = 'flex';
-            if(apiKey) document.getElementById('api-key-input').value = apiKey;
-        }
-
-        function saveApiKey() {
-            const key = document.getElementById('api-key-input').value;
-            if (key) {
-                localStorage.setItem('deepseek_api_key', key);
-                apiKey = key;
-                document.getElementById('api-modal').style.display = 'none';
-                addChatMessage("🔑 DeepSeek API Key saved securely on this device!");
-            }
-        }
-
-        async function callAI(promptText) {
-            if (!apiKey) {
-                addChatMessage("⚠️ Please click 'Settings / API Key' and enter your key first!");
-                return;
-            }
-
-            addChatMessage("🤖 AI is thinking...");
-
-            try {
-                const response = await fetch("https://api.deepseek.com/chat/completions", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "Authorization": `Bearer ${apiKey}`
-                    },
-                    body: JSON.stringify({
-                        model: "deepseek-chat", 
-                        messages: [
-                            { role: "system", content: "You are a helpful study tutor. Keep answers short and use emojis." },
-                            { role: "user", content: promptText }
-                        ],
-                        max_tokens: 300
-                    })
-                });
-
-                const data = await response.json();
-                
-                if (data.error) {
-                    addChatMessage("❌ Error: " + data.error.message);
-                } else {
-                    addChatMessage(data.choices[0].message.content);
-                }
-            } catch (error) {
-                addChatMessage("❌ Network error. Check your internet connection.");
-            }
-        }
-
-        // --- 4. BUTTON ACTIONS ---
-        function requestHint() {
-            callAI("I am working on a math or physics problem and I am stuck. Give me a one-sentence hint with a formula and a 💡 emoji. Do not give the final answer.");
-        }
-
-        function requestAnswer() {
-            callAI("I just finished a problem. Can you give me a short encouraging message with a 🎯 emoji?");
-        }
-
-        document.getElementById('new-exercise-btn').addEventListener('click', () => {
-            callAI("Generate a random high school math or physics problem. Do not give the answer. Just give the problem text and end with '📝'.");
+// ============ TOPICS ============
+function renderTopicTree() {
+    const tree = document.getElementById('topic-tree');
+    const topics = TOPICS[state.lang];
+    const selected = state.selectedTopics[state.lang] || [];
+    tree.innerHTML = '';
+    for (const [group, items] of Object.entries(topics)) {
+        const g = document.createElement('div');
+        g.className = 'topic-group';
+        g.innerHTML = `<h4>${group}</h4>`;
+        items.forEach(item => {
+            const id = `t_${btoa(unescape(encodeURIComponent(item))).replace(/=/g,'')}`;
+            const lbl = document.createElement('label');
+            const cb = document.createElement('input');
+            cb.type = 'checkbox'; cb.id = id; cb.value = item; cb.checked = selected.includes(item);
+            lbl.appendChild(cb);
+            lbl.appendChild(document.createTextNode(' ' + item));
+            g.appendChild(lbl);
         });
+        tree.appendChild(g);
+    }
+}
 
-        // --- 5. OTHER FUNCTIONS ---
-        function clearCanvas() {
-            canvas.clear();
-            canvas.backgroundColor = '#000000';
-            canvas.renderAll();
-        }
+function selectAllTopics(all) { document.querySelectorAll('#topic-tree input[type="checkbox"]').forEach(cb => cb.checked = all); }
 
-        function saveCanvas() {
-            const link = document.createElement('a');
-            link.download = 'Study_Scrapbook_' + new Date().getTime() + '.png';
-            link.href = canvas.toDataURL({ format: 'png', multiplier: 2 });
-            link.click();
-            addChatMessage("💾 Drawing saved!");
-        }
+function saveTopics() {
+    const selected = [];
+    document.querySelectorAll('#topic-tree input[type="checkbox"]:checked').forEach(cb => selected.push(cb.value));
+    state.selectedTopics[state.lang] = selected;
+    localStorage.setItem('selected_topics', JSON.stringify(state.selectedTopics));
+    closeModal('topic-modal');
+    addChat(t('topicsSaved') + ' (' + selected.length + ')', 'system');
+}
 
-        function addChatMessage(text) {
-            const chatContainer = document.getElementById('chat-container');
-            const bubble = document.createElement('div');
-            bubble.className = 'chat-bubble';
-            bubble.innerText = text;
-            chatContainer.appendChild(bubble);
-            chatContainer.scrollTop = chatContainer.scrollHeight;
+function getSelectedTopicsString() {
+    const sel = state.selectedTopics[state.lang] || [];
+    return sel.length === 0 ? null : sel.join('; ');
+}
+
+// ============ EXERCISE FLOW ============
+async function newExercise() {
+    const topics = getSelectedTopicsString();
+    if (!topics) { addChat(t('noTopics'), 'system'); openModal('topic-modal'); return; }
+    state.hintLevel = 0;
+    const resp = await callAI(t('sysPromptEx') + ' ' + topics, "Give me one exercise now.");
+    if (resp) { state.currentExercise = resp; addChat(resp); clearCanvas(); }
+}
+
+async function requestHint() {
+    if (!state.currentExercise) { addChat(t('noExercise'), 'system'); return; }
+    state.hintLevel = Math.min(state.hintLevel + 1, 4);
+    const label = t('hintLabel')[state.hintLevel - 1];
+    const sys = t('sysPromptHint').replace('{LEVEL}', state.hintLevel);
+    const resp = await callAI(sys, `Exercise: ${state.currentExercise}`);
+    if (resp) addChat(`[${label}]\n${resp}`);
+}
+
+async function checkAnswer() {
+    const input = document.getElementById('answer-input');
+    const ans = input.value.trim();
+    if (!ans) return;
+    if (!state.currentExercise) { addChat(t('noExercise'), 'system'); return; }
+    addChat(`${t('yourAnswer')} ${ans}`, 'user');
+    input.value = '';
+    const resp = await callAI(t('sysPromptCheck'), `Exercise: ${state.currentExercise}\n\nStudent's answer: ${ans}`);
+    if (resp) {
+        addChat(resp);
+        if (state.test && state.test.active) {
+            state.test.problems[state.test.current].answer = ans;
+            state.test.problems[state.test.current].judgment = resp;
+            showTestNav();
         }
-    </script>
+    }
+}
+
+// ============ TEST MODE ============
+async function startTest() {
+    const topics = getSelectedTopicsString();
+    if (!topics) { addChat(t('noTopics'), 'system'); closeModal('test-modal'); openModal('topic-modal'); return; }
+    const count = parseInt(document.getElementById('test-count').value) || 5;
+    const minutes = parseInt(document.getElementById('test-minutes').value) || 0;
+    closeModal('test-modal');
+    state.test = { active: true, count, minutes, current: 0, problems: [], startTime: Date.now() };
+    document.getElementById('status-bar').classList.add('active');
+    addChat(`${t('testStarted')} (${count} × ${minutes || '∞'} min)`, 'system');
+    updateStatusBar();
+    if (minutes > 0) startTimer(minutes * 60);
+    await loadTestProblem();
+}
+
+async function loadTestProblem() {
+    const topics = getSelectedTopicsString();
+    const resp = await callAI(t('sysPromptEx') + ' ' + topics, "Give me one exercise now.");
+    if (resp) {
+        state.test.problems.push({ ex: resp, answer: null, judgment: null });
+        state.currentExercise = resp;
+        state.hintLevel = 0;
+        addChat(`[${state.test.current + 1}/${state.test.count}]\n${resp}`);
+        updateStatusBar();
+    }
+}
+
+function showTestNav() {
+    const c = document.getElementById('chat-container');
+    const nav = document.createElement('div');
+    nav.className = 'chat-bubble system';
+    const isLast = state.test.current >= state.test.count - 1;
+    const btn = document.createElement('button');
+    btn.style.cssText = 'padding:8px 14px;background:#4caf50;border:none;border-radius:5px;color:#fff;cursor:pointer;';
+    btn.innerText = isLast ? t('finishTest') : t('nextInTest') + ' →';
+    btn.onclick = () => nextTestProblem(btn, isLast);
+    nav.appendChild(btn);
+    c.appendChild(nav);
+    c.scrollTop = c.scrollHeight;
+}
+
+async function nextTestProblem(btn, isLast) {
+    btn.disabled = true;
+    if (isLast) await finishTest();
+    else { state.test.current++; await loadTestProblem(); }
+}
+
+async function finishTest() {
+    state.test.active = false;
+    stopTimer();
+    document.getElementById('status-bar').classList.remove('active');
+    addChat(t('testDone'), 'system');
+    const summary = state.test.problems.map((p, i) => `--- #${i+1} ---\nEx: ${p.ex}\nAnswer: ${p.answer || '(no answer)'}\nJudgment: ${p.judgment || '(not checked)'}`).join('\n\n');
+    const resp = await callAI(t('sysPromptGrade'), summary);
+    if (resp) addChat(resp);
+}
+
+function updateStatusBar() {
+    if (!state.test) return;
+    document.getElementById('progress-text').innerText = `${state.test.current + 1} / ${state.test.count}`;
+}
+
+let timerInterval = null;
+function startTimer(seconds) {
+    const end = Date.now() + seconds * 1000;
+    const update = () => {
+        const left = Math.max(0, Math.floor((end - Date.now()) / 1000));
+        const m = Math.floor(left / 60), s = left % 60;
+        document.getElementById('timer-text').innerText = `${m}:${s.toString().padStart(2,'0')}`;
+        if (left === 0) {
+            stopTimer();
+            addChat(t('timeUp'), 'system');
+            if (state.test && state.test.active) finishTest();
+        }
+    };
+    update();
+    timerInterval = setInterval(update, 1000);
+}
+function stopTimer() { if (timerInterval) { clearInterval(timerInterval); timerInterval = null; } document.getElementById('timer-text').innerText = ''; }
+
+// ============ CANVAS ============
+const canvas = new fabric.Canvas('drawing-canvas', { isDrawingMode: true, backgroundColor: '#000' });
+function resizeCanvas() { canvas.setWidth(document.getElementById('canvas-container').clientWidth); canvas.setHeight(document.getElementById('canvas-container').clientHeight); canvas.renderAll(); }
+window.addEventListener('resize', resizeCanvas); resizeCanvas();
+canvas.freeDrawingBrush.color = '#fff'; canvas.freeDrawingBrush.width = 3;
+
+function setMode(mode) {
+    if (mode === 'pencil') {
+        canvas.isDrawingMode = true; canvas.freeDrawingBrush.color = '#fff'; canvas.freeDrawingBrush.width = 3;
+        document.getElementById('btn-pencil').classList.add('active');
+        document.getElementById('btn-eraser').classList.remove('active');
+    } else {
+        canvas.isDrawingMode = true; canvas.freeDrawingBrush.color = '#000'; canvas.freeDrawingBrush.width = 20;
+        document.getElementById('btn-eraser').classList.add('active');
+        document.getElementById('btn-pencil').classList.remove('active');
+    }
+}
+
+function undoLast() {
+    const obj = canvas.getObjects();
+    if (obj.length > 0) { canvas.remove(obj[obj.length - 1]); canvas.renderAll(); }
+}
+
+function clearCanvas() { canvas.clear(); canvas.backgroundColor = '#000'; canvas.renderAll(); }
+
+function saveCanvas() {
+    const link = document.createElement('a');
+    link.download = 'Study_' + Date.now() + '.png';
+    link.href = canvas.toDataURL({ format: 'png', multiplier: 2 });
+    link.click();
+    addChat(t('canvasSaved'), 'system');
+}
+
+// ============ INIT ============
+document.getElementById('answer-input').addEventListener('keydown', e => { if (e.key === 'Enter') checkAnswer(); });
+setLang(state.lang);
+renderTopicTree();
+if (state.sidebarHidden) document.body.classList.add('sidebar-hidden');
+</script>
 </body>
 </html>
