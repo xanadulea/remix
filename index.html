@@ -128,9 +128,9 @@
         <div class="chat-bubble" data-i18n="welcome">Pozdravljena! Izberi teme in klikni »Nova naloga«.</div>
     </div>
 
-    <div id="answer-area">
-        <input type="text" id="answer-input" placeholder="Vpiši odgovor ali korak ..." data-i18n-placeholder="answerPh">
-        <button id="btn-check" onclick="checkAnswer()" data-i18n="check">Preveri</button>
+    <div id="answer-area" style="flex-direction: column; gap: 6px;">
+        <button id="btn-check" onclick="checkAnswer()" data-i18n="check" style="padding: 12px; font-size: 15px; font-weight: 600;">📷 Preveri (iz canvasa)</button>
+        <input type="text" id="answer-input" placeholder="(dodatna opomba, neobvezno)" data-i18n-placeholder="answerPh">
     </div>
 
     <div class="sidebar-actions">
@@ -173,7 +173,7 @@ const I18N = {
     sl: {
         chat: "Pogovor", newEx: "📝 Nova naloga", hint: "💡 Namig", topics: "📚 Teme",
         test: "🎯 Test", clearChat: "🗑 Pogovor",
-        check: "Preveri", answerPh: "Vpiši odgovor ali korak ...",
+        check: "📷 Preveri (iz canvasa)", answerPh: "(dodatna opomba, neobvezno)",
         welcome: "Pozdravljena! Izberi teme in klikni »Nova naloga«.",
         cancel: "Prekliči",
         pickTopics: "Izberi teme", pickTopicsNote: "Katere teme naj AI uporabi za generiranje nalog.",
@@ -185,6 +185,8 @@ const I18N = {
         noTopics: "⚠️ Izberi vsaj eno temo pod 📚 Teme.",
         noWorker: "⚠️ WORKER_URL ni nastavljen v index.html. Glej /worker/README.md.",
         noExercise: "⚠️ Najprej naloži nalogo (»Nova naloga«).",
+        nothingToCheck: "⚠️ Nariši rešitev na canvas ali vpiši opombo.",
+        sendingCanvas: "📷 Pošiljam sliko canvasa ...",
         topicsSaved: "✅ Teme shranjene.",
         testStarted: "🎯 Test se je začel.",
         testDone: "🏁 Test končan.",
@@ -197,7 +199,7 @@ const I18N = {
         hintLabel: ["Namig 1 (smer)", "Namig 2 (formula)", "Namig 3 (korak)", "Rešitev"],
         sysPromptEx: "Si profesor fizike in matematike na FMF, prvi letnik. Generiraj ENO nalogo iz spodnjih tem (brez rešitve, brez namiga). Naloga naj bo konkretna, s številkami. Uporabi KaTeX notacijo (${'$'}formule${'$'} za inline, $$formule$$ za display). Odgovori samo v slovenščini. Na koncu dodaj 📝. TEME:",
         sysPromptHint: "Si profesor. Dana je naloga spodaj. Daj ENO vrstico namiga, stopnja {LEVEL}: (1) samo smer razmišljanja, (2) relevantna formula, (3) prvi konkretni korak izračuna, (4) celotna rešitev. Ne daj več kot je potrebno za to stopnjo. KaTeX za matematiko. Slovensko.",
-        sysPromptCheck: "Si profesor. Dana je naloga in študentkin poskus odgovora. Oceni: ali je pravilno, delno ali narobe. Če je narobe, povej natančno kje se je ušlo (ena vrstica). KaTeX za matematiko. Slovensko. Kratko (največ 3 vrstice). Začni z ✅ (pravilno) / ⚠️ (delno) / ❌ (narobe).",
+        sysPromptCheck: "Si profesor fizike in matematike na FMF (1. letnik). Dana je naloga in študentkin poskus rešitve (slika rokopisa iz canvasa in/ali opomba). Postopek: (1) najprej s slike prepiši rokopis v KaTeX, v enem bloku 'Prepis:' (3–6 vrstic največ). (2) Nato oceni po tej lestvici: ✅ popolno (končni rezultat + postopek pravilna) / 🟢 90–100 % (rezultat pravilen, manjša formalna napaka) / 🟡 60–80 % (pravilna pot, računska napaka) / 🟠 30–50 % (pravilen pristop, napačen korak) / ❌ 0–20 % (napačna pot). (3) Povej natančno, kje se je ušlo (ena-dve vrstici). KaTeX za matematiko. Slovensko. Skupaj največ 10 vrstic.",
         sysPromptGrade: "Si profesor. Pregledaj spodnji test (vsaka naloga + odgovor + tvoja ocena). Daj končno oceno v %, kratko povzetje (3 vrstice) kaj je šlo dobro in kaj naj ponovi. Slovensko."
     },
     en: {
@@ -215,6 +217,8 @@ const I18N = {
         noTopics: "⚠️ Pick at least one topic under 📚 Topics.",
         noWorker: "⚠️ WORKER_URL is not set in index.html. See /worker/README.md.",
         noExercise: "⚠️ Load an exercise first (\"New exercise\").",
+        nothingToCheck: "⚠️ Draw a solution on the canvas or type a note.",
+        sendingCanvas: "📷 Sending canvas image ...",
         topicsSaved: "✅ Topics saved.",
         testStarted: "🎯 Test started.",
         testDone: "🏁 Test finished.",
@@ -227,7 +231,7 @@ const I18N = {
         hintLabel: ["Hint 1 (direction)", "Hint 2 (formula)", "Hint 3 (step)", "Solution"],
         sysPromptEx: "You are a physics and math professor at university level, first year. Generate ONE problem from the topics below (no solution, no hint). Make it concrete, with numbers. Use KaTeX notation (${'$'}formula${'$'} inline, $$formula$$ display). English only. End with 📝. TOPICS:",
         sysPromptHint: "You are the professor. The exercise is below. Give ONE line of hint at level {LEVEL}: (1) direction only, (2) relevant formula, (3) first concrete computational step, (4) full solution. Don't give more than that level needs. KaTeX for math. English.",
-        sysPromptCheck: "You are the professor. The exercise and the student's attempted answer are below. Judge: correct, partial, or wrong. If wrong, pinpoint where (one line). KaTeX for math. English. Short (max 3 lines). Start with ✅ (correct) / ⚠️ (partial) / ❌ (wrong).",
+        sysPromptCheck: "You are a university-level physics and math professor (first year). The exercise and the student's attempted solution are below (handwritten image from canvas and/or a typed note). Steps: (1) first transcribe the handwriting into KaTeX in one 'Transcript:' block (3–6 lines max). (2) Then grade on this scale: ✅ full (final answer + method correct) / 🟢 90–100% (answer correct, minor formal slip) / 🟡 60–80% (right method, arithmetic error) / 🟠 30–50% (right approach, wrong step) / ❌ 0–20% (wrong path). (3) Pinpoint exactly where it went off (one or two lines). KaTeX for math. English. Max 10 lines total.",
         sysPromptGrade: "You are the professor. Review the test below (each problem + answer + your judgment). Give a final % grade and a short summary (3 lines): what went well, what to revise. English."
     }
 };
@@ -344,7 +348,8 @@ function openModal(id) { document.getElementById(id).classList.add('active'); }
 function closeModal(id) { document.getElementById(id).classList.remove('active'); }
 
 // ============ API (via Worker) ============
-async function callAI(systemPrompt, userPrompt) {
+// userContent can be a string or an array of {type:'text',text:'...'} and {type:'image_url',image_url:{url:'data:...'}}
+async function callAI(systemPrompt, userContent) {
     if (!WORKER_URL || WORKER_URL.includes('YOUR-SUBDOMAIN')) {
         addChat(t('noWorker'), 'system');
         return null;
@@ -357,9 +362,9 @@ async function callAI(systemPrompt, userPrompt) {
             body: JSON.stringify({
                 messages: [
                     { role: "system", content: systemPrompt },
-                    { role: "user", content: userPrompt }
+                    { role: "user", content: userContent }
                 ],
-                max_tokens: 600
+                max_tokens: 800
             })
         });
         const data = await resp.json();
@@ -449,17 +454,32 @@ async function requestHint() {
 }
 
 async function checkAnswer() {
-    const input = document.getElementById('answer-input');
-    const ans = input.value.trim();
-    if (!ans) return;
     if (!state.currentExercise) { addChat(t('noExercise'), 'system'); return; }
-    addChat(`${t('yourAnswer')} ${ans}`, 'user');
+    const input = document.getElementById('answer-input');
+    const note = input.value.trim();
+
+    // Grab canvas as PNG (base64). Only send if there's actually something drawn.
+    const hasDrawing = canvas.getObjects().length > 0;
+    if (!hasDrawing && !note) { addChat(t('nothingToCheck'), 'system'); return; }
+
+    let dataUrl = null;
+    if (hasDrawing) {
+        dataUrl = canvas.toDataURL({ format: 'png', multiplier: 1.5 });
+        addChat(t('sendingCanvas'), 'user');
+    }
+    if (note) addChat(`${t('yourAnswer')} ${note}`, 'user');
     input.value = '';
-    const resp = await callAI(t('sysPromptCheck'), `Exercise: ${state.currentExercise}\n\nStudent's answer: ${ans}`);
+
+    // Build multimodal content
+    const userText = `Exercise: ${state.currentExercise}\n\n${hasDrawing ? "The student's handwritten solution is in the attached image. First transcribe what you can read of it, then judge it." : ''}${note ? "\n\nStudent's typed note: " + note : ''}`;
+    const content = [{ type: "text", text: userText }];
+    if (dataUrl) content.push({ type: "image_url", image_url: { url: dataUrl } });
+
+    const resp = await callAI(t('sysPromptCheck'), content);
     if (resp) {
         addChat(resp);
         if (state.test && state.test.active) {
-            state.test.problems[state.test.current].answer = ans;
+            state.test.problems[state.test.current].answer = note || '(canvas)';
             state.test.problems[state.test.current].judgment = resp;
             showTestNav();
         }
